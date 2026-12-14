@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ thống Bán hàng SOA</title>
+    <link rel="stylesheet" href="/static/style.css?v=4">
+</head>
+<body>
+    <nav class="navbar">
+        <h1>Hệ thống Bán hàng SOA</h1>
+        <div id="auth-info" class="auth-status hidden">
+            <span id="user-display"></span>
+            <button class="btn btn-secondary btn-sm" onclick="logout()">Đăng xuất</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Form dang nhap -->
+        <div id="login-section" class="card login-box">
+            <h2>Đăng nhập hệ thống (Auth Service)</h2>
+            <div id="login-alert"></div>
+            <form onsubmit="handleLogin(event)" novalidate>
+                <div class="form-group">
+                    <label>Tên đăng nhập <span style="color:#dc2626">*</span></label>
+                    <input type="text" id="username" value="admin" oninput="clearFieldError('username')">
+                    <small class="field-error" id="err-username"></small>
+                </div>
+                <div class="form-group">
+                    <label>Mật khẩu <span style="color:#dc2626">*</span></label>
+                    <input type="password" id="password" value="123456" oninput="clearFieldError('password')">
+                    <small class="field-error" id="err-password"></small>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Đăng nhập</button>
+            </form>
+        </div>
+
+        <!-- Giao dien chinh sau khi dang nhap -->
+        <div id="main-section" class="hidden">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('shop', this)">Mua hàng &amp; Thanh toán</button>
+                <button class="tab-btn" onclick="switchTab('reports', this)">Thống kê bán hàng</button>
+            </div>
+
+            <!-- Tab 1: Mua hang -->
+            <div id="tab-shop">
+                <div id="checkout-alert"></div>
+                <div class="grid-2">
+                    <!-- Danh sach san pham -->
+                    <div class="card">
+                        <div class="toolbar">
+                            <h2 style="margin-bottom: 0; border: none; padding: 0;">Danh sách sản phẩm</h2>
+                            <div>
+                                <button class="btn btn-secondary btn-sm" onclick="openAddProductModal()">+ Thêm SP</button>
+                                <button class="btn btn-primary btn-sm" onclick="loadProducts()">Làm mới</button>
+                            </div>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Tên sản phẩm</th>
+                                    <th>Giá bán</th>
+                                    <th>Tồn kho</th>
+                                    <th>SL mua</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="products-tbody"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Gio hang & Dat hang -->
+                    <div class="card">
+                        <h2>Giỏ hàng &amp; Đặt hàng</h2>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Sản phẩm</th>
+                                    <th>SL</th>
+                                    <th>Thành tiền</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="cart-tbody"></tbody>
+                        </table>
+
+                        <div class="total-row">
+                            <span>Tổng cộng:</span>
+                            <span id="cart-total">0 đ</span>
+                        </div>
+
+                        <form onsubmit="handleCheckout(event)" novalidate>
+                            <div class="form-group">
+                                <label>Tên khách hàng <span style="color:#dc2626">*</span></label>
+                                <input type="text" id="customer-name" placeholder="Ví dụ: Nguyễn Văn A" oninput="clearFieldError('customer-name')">
+                                <small class="field-error" id="err-customer-name"></small>
+                            </div>
+                            <div class="form-group">
+                                <label>Email khách hàng <span style="color:#dc2626">*</span></label>
+                                <input type="email" id="customer-email" placeholder="Ví dụ: vana@gmail.com" oninput="clearFieldError('customer-email')">
+                                <small class="field-error" id="err-customer-email"></small>
+                            </div>
+                            <button type="submit" id="btn-checkout" class="btn btn-success" style="width: 100%;">
+                                Đặt hàng &amp; Thanh toán
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Thong ke bao cao -->
+            <div id="tab-reports" class="hidden">
+                <div class="toolbar">
+                    <h2>Tổng quan kinh doanh</h2>
+                    <button class="btn btn-primary btn-sm" onclick="loadReports()">Tải lại báo cáo</button>
+                </div>
+
+                <div class="summary-cards">
+                    <div class="stat-box">
+                        <div class="label">Số đơn đã báo cáo</div>
+                        <div class="value" id="stat-orders">0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="label">Tổng doanh thu</div>
+                        <div class="value" id="stat-revenue">0 đ</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="label">Tổng chi phí</div>
+                        <div class="value" id="stat-cost">0 đ</div>
+                    </div>
+                    <div class="stat-box profit">
+                        <div class="label">Tổng lợi nhuận</div>
+                        <div class="value" id="stat-profit">0 đ</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Báo cáo theo Đơn hàng (GET /reports/orders)</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Order ID</th>
+                                <th>Doanh thu</th>
+                                <th>Chi phí</th>
+                                <th>Lợi nhuận</th>
+                                <th>Chi tiết</th>
+                            </tr>
+                        </thead>
+                        <tbody id="order-reports-tbody"></tbody>
+                    </table>
+                </div>
+
+                <div class="card">
+                    <h2>Báo cáo theo Sản phẩm (GET /reports/products)</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Product ID</th>
+                                <th>Đã bán</th>
+                                <th>Doanh thu</th>
+                                <th>Chi phí</th>
+                                <th>Lợi nhuận</th>
+                                <th>Chi tiết</th>
+                            </tr>
+                        </thead>
+                        <tbody id="product-reports-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal them san pham -->
+    <div id="add-product-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Thêm sản phẩm mới</h3>
+                <button class="btn btn-secondary btn-sm" onclick="closeModal('add-product-modal')">Đóng</button>
+            </div>
+            <form onsubmit="handleAddProduct(event)" novalidate>
+                <div class="form-group">
+                    <label>Tên sản phẩm <span style="color:#dc2626">*</span></label>
+                    <input type="text" id="new-prod-name" placeholder="Ví dụ: Bàn phím cơ AKKO" oninput="clearFieldError('new-prod-name')">
+                    <small class="field-error" id="err-new-prod-name"></small>
+                </div>
+                <div class="form-group">
+                    <label>Mô tả</label>
+                    <input type="text" id="new-prod-desc" placeholder="Mô tả ngắn về sản phẩm">
+                </div>
+                <div class="form-group">
+                    <label>Giá bán (VND) <span style="color:#dc2626">*</span></label>
+                    <input type="number" id="new-prod-price" min="0" placeholder="Ví dụ: 500000" oninput="clearFieldError('new-prod-price')">
+                    <small class="field-error" id="err-new-prod-price"></small>
+                </div>
+                <div class="form-group">
+                    <label>Số lượng tồn kho <span style="color:#dc2626">*</span></label>
+                    <input type="number" id="new-prod-qty" min="0" placeholder="Ví dụ: 10" oninput="clearFieldError('new-prod-qty')">
+                    <small class="field-error" id="err-new-prod-qty"></small>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Lưu sản phẩm</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal xem chi tiet bao cao -->
+    <div id="detail-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="detail-modal-title">Chi tiết báo cáo</h3>
+                <button class="btn btn-secondary btn-sm" onclick="closeModal('detail-modal')">Đóng</button>
+            </div>
+            <div id="detail-modal-body"></div>
+        </div>
+    </div>
+
+    <script src="/static/app.js?v=4"></script>
+</body>
+</html>
